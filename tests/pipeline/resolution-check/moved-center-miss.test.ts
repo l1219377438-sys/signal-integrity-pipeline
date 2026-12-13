@@ -47,6 +47,8 @@ test("refinement that moves a missed center to another bit changes the receiver 
       measurements: [{ ...run.measurements[0], margin }],
     }
   })
+  assert.deepEqual(base.measurements[0].margin.missedCenterBits, [0, 1])
+  assert.deepEqual(moved.measurements[0].margin.missedCenterBits, [0, 2])
   const control = resolutionCheck({ base, time: same, space: base })
   assert.equal(control.status, "stable")
   for (const [time, space] of [

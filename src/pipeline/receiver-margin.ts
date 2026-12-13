@@ -11,6 +11,8 @@ export interface ReceiverMargin {
   samplingWindow?: SamplingWindow
   sampledBits: number
   missedCenters: number
+  /** Zero-based transmitted bit indices, present only when a center misses its guide. */
+  missedCenterBits?: number[]
   worstCenterV?: number
   worstCenterSeconds?: number
   constantPatternMarginV?: number
@@ -87,7 +89,11 @@ export function receiverMargin({
         result.worstCenterV = margin
         result.worstCenterSeconds = center
       }
-      if (margin < 0) result.missedCenters++
+      if (margin < 0) {
+        result.missedCenterBits ??= []
+        result.missedCenterBits.push(bit)
+        result.missedCenters = result.missedCenterBits.length
+      }
       result.sampledBits++
       bit++
     }
