@@ -77,8 +77,14 @@ Core#5286 emits JLC preset plating (0.018 mm), preserving explicit imported stac
 ## Routed coupling
 
 `board` admits candidate nets within the scope radius. A simulation's
-`nearby_copper_inclusion_distance` sets it; otherwise the caller's
-`nearbyGapMm` does, which defaults to 32 mm.
+`nearby_copper_inclusion_distance` takes precedence over `nearbyGapMm`.
+With neither specified, the farthest two points of a bounding rectangle
+are opposite corners. Use the diagonal of the outline bounds, or the
+declared width and height for rectangular boards without an outline.
+Missing dimensions require a caller distance. This assumes copper stays
+within the board. Layer adjacency and net association still apply.
+The search describes geometry and carries no electrical error guarantee.
+
 All modes calculate pair values from the joint section matrix.
 This includes shielding by other wires in the same section.
 
