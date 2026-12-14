@@ -141,10 +141,17 @@ the exact via and span. No value is needed for measured round openings.
 
 See the [loss equations, regeneration and assumption audit](docs/loss-fit.md).
 
+Signals crossing the same two ground pours with one reference at each
+end share a [magnetic field solve](docs/simulation-accuracy.md#shared-via-fields).
+Inspect `mutualInductances` on the via records for signed coupling.
+The model omits mutual capacitance and propagation along the planes.
+
 For [ground returns](docs/simulation-accuracy.md#which-vias-carry-return-current),
 a single stitch uses the exact round-cylinder gap solution. With multiple returns,
 the solver includes all eligible stitches in the extracted geometry and
-allows current to concentrate on the facing walls of close vias. Large
+uses sine and cosine pairs to represent current crowding on each barrel.
+[The rotation test](docs/simulation-accuracy.md#rotation-check-for-multiple-return-vias)
+compares the result against an independent static field calculation. Large
 via fences cost more because storage grows quadratically and worst-case
 solve time grows cubically. Inspect `returnStitches[].vacuumTransitSeconds`
 against the edge time. The field assumes instantaneous current sharing.
@@ -455,7 +462,7 @@ flowchart TD
   s2 -->|"Angled wires"| angle["Allocate available length before solving nonzero capacitive contributions"]
   angle -->|"Oblique coupling capacitors"| s5
   s3 -->|"Rlgc"| s4["4. Allocate SPICE nodes, group supply pins, check edge overlap and compile IBIS package rails"]
-  s4 -->|"Netlist"| s5["5. Solve one return analytically or multiple stitches together, group return losses, assemble coupled ladders and emit the SPICE deck"]
+  s4 -->|"Netlist"| s5["5. Solve shared via fields, project joint magnetic energy, group return losses, assemble coupled ladders and emit the SPICE deck"]
   s5 -->|"Missing or irregular opening without a declared equivalent"| stop["Stop with via ID and required span"]
   s5 -->|"Unresolved reference transfer"| unsupported["Stop with via ID"]
   s5 -->|"Duplicate or unmapped die bypass"| bypassError["Stop with the option or port ID"]
