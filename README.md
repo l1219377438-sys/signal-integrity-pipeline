@@ -178,6 +178,34 @@ received clock edges and `strobe.minimumDataMarginV` for the worst voltage
 margin at those crossings. A zero crossing alone gives no timing estimate.
 Sweep results report conservative minima in
 `extremes[i].commonStrobe` when all runs support them. Group only lanes that share that clock.
+
+To deduct receiver requirements, import `strobeBudget` from the package.
+Use the same channel from one run or each run of a corner sweep. Match
+the probe location and voltage guides to the receiver specification.
+Pass a single name or a list such as `probe: ["DATA_0_DIE", "DATA1_0_DIE"]`
+for lanes sharing the same strobe and timing requirements.
+Changing the drive pattern, voltage guides, probe set or accuracy setting
+between runs makes the combined budget unavailable with reason `coverage`.
+
+```ts
+const timing = strobeBudget({
+  channels: [channel],
+  probe: "DATA_0_DIE",
+  setupSeconds,
+  holdSeconds,
+  uncertaintySeconds,
+})
+```
+
+For an evaluated budget, `timing.limiting.setup`, `.hold` and `.voltage`
+identify the probe and zero-based index in `channels` for each minimum.
+`minimumDataMarginV` applies at the observed sampling edges. A proposed
+clock shift changes the sampling instants and needs a new voltage check.
+
+Read [signed slack and feasible clock shifts](docs/simulation-accuracy.md#strobe-budget)
+only when `timing.status === "evaluated"`. All three inputs are required.
+The calculation runs on existing captures and adds no simulation work.
+
 A [late first edge](docs/simulation-accuracy.md#longer-forwarded-clock-routes)
 sets the phase of subsequent search intervals if it arrives before the next
 rise is commanded. Use `strobe.peakToPeakClockDelaySeconds` for the observed
@@ -435,6 +463,7 @@ flowchart TD
   s6 <-->|"RunSolver"| ng{{"ngspice"}}
   s6 -->|"Capture and rail checks, optional sensitivity check"| out[/"Inspection and sealed artifact ledger"/]
   s1 -->|"no channel simulations"| out
+  out -->|"Match inputs and intersect lane timing requirements"| budget["Strobe slack, limiting lanes and shift interval or unavailable reason"]
   out -->|"After all three sweep runs"| compare["Compare common probes and check resolution and rail ranges before combining margins"]
 ```
 
