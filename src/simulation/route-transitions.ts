@@ -33,9 +33,6 @@ import { type ViaFieldKey, viaField } from "./transitions/via-field"
 import { type ViaPort, viaLoops } from "./transitions/via-loops"
 import { viaPlaneAntipads } from "./via-antipads"
 
-/** Copper conductivity in siemens per metre. */
-const COPPER_CONDUCTIVITY = 5.8e7
-
 /** Match via centers and layer heights within their respective tolerances (mm). */
 const VIA_POSITION_TOLERANCE = 1e-5
 
@@ -195,11 +192,9 @@ export function routeTransitions({
       const references = [...before, ...after]
       const fromHeight = referenceHeight({
         references: before,
-        fallback: fromLayerHeight,
       })
       const toHeight = referenceHeight({
         references: after,
-        fallback: toLayerHeight,
       })
       const padAreaMm2 = Math.max(
         0,
@@ -291,13 +286,12 @@ export function routeTransitions({
       const nearest = candidates[0]
       let distance: number | null = null
       if (nearest) distance = hypotenuse(nearest.x - via.x, nearest.y - via.y)
-      const heightDifference = Math.abs(fromHeight - toHeight)
       let loop: Omit<ViaPort, "line"> | undefined
       if (
-        heightDifference >= LAYER_HEIGHT_TOLERANCE &&
-        nearest &&
-        before.length &&
-        after.length
+        fromHeight !== undefined &&
+        toHeight !== undefined &&
+        Math.abs(fromHeight - toHeight) >= LAYER_HEIGHT_TOLERANCE &&
+        nearest
       ) {
         loop = {
           index: output.records.length,
@@ -331,14 +325,15 @@ export function routeTransitions({
       const resistance =
         h /
         MM_PER_METRE /
-        ((COPPER_CONDUCTIVITY * Math.PI * annulus) / ANNULUS_AREA_DIVISOR)
+        ((geometry.stackup.barrelConductivitySm * Math.PI * annulus) /
+          ANNULUS_AREA_DIVISOR)
       output.lines.push(
         `R${tag} ${a} ${tag}r ${resistance}`,
         ...barrelSkin({
           tag,
           height: h,
           diameter,
-          conductivity: COPPER_CONDUCTIVITY,
+          conductivity: geometry.stackup.barrelConductivitySm,
           resistance,
         }),
       )
@@ -492,7 +487,11 @@ export function routeTransitions({
     )
     const gap = Math.min(...gaps)
     if (!(area > 0 && gap > 0 && Number.isFinite(gap))) {
-      throw new Error(`${pad.pcb_smtpad_id}: invalid pad/reference geometry`)
+      fail(
+        "electrical_input",
+        `${pad.pcb_smtpad_id}: invalid pad/reference geometry`,
+        { subjects: [{ kind: "record", id: pad.pcb_smtpad_id }] },
+      )
     }
     const capacitanceF =
       (VACUUM_PERMITTIVITY * geometry.stackup.relativePermittivity! * area) /
