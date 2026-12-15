@@ -4,7 +4,9 @@ import { receiverMargin } from "../../../src/pipeline/receiver-margin"
 import { resolutionCheck } from "../../../src/pipeline/resolution-check"
 import { routedVisualFixture } from "../../fixtures/routed-visual"
 
-test("refinement that moves a missed center to another bit changes the receiver decision", async () => {
+const limits = { mode: "checked", voltageV: 0.01, timeSeconds: 10e-12 } as const
+
+test("a later center miss moves while the first and worst miss stays put", async () => {
   const { root } = await routedVisualFixture()
   const [plan] = root.experimentsAfter("TransientChannelSimulationPlanSolver")
   const drive = plan.controls[plan.id].stimuli[0]
@@ -25,6 +27,7 @@ test("refinement that moves a missed center to another bit changes the receiver 
       stimulus: {
         ...drive,
         start_time_ms: 0,
+        initial_state: 0,
         bit_duration_ms: 1e-6,
         transmission_pattern: {
           ...drive.transmission_pattern,
@@ -49,15 +52,17 @@ test("refinement that moves a missed center to another bit changes the receiver 
   })
   assert.deepEqual(base.measurements[0].margin.missedCenterBits, [0, 1])
   assert.deepEqual(moved.measurements[0].margin.missedCenterBits, [0, 2])
-  const control = resolutionCheck({ base, time: same, space: base })
+  assert.deepEqual(same.measurements[0].margin.missedCenterBits, [0, 1])
+  const control = resolutionCheck({ limits, base, time: same, space: base })
   assert.equal(control.status, "stable")
+  assert.equal(control.probes[0].decisionChanged, false)
   for (const [time, space] of [
     [moved, base],
     [base, moved],
   ]) {
-    const check = resolutionCheck({ base, time, space })
+    const check = resolutionCheck({ limits, base, time, space })
     const [probe] = check.probes
-    assert.ok(Math.max(probe.timeMaxDeltaV, probe.spaceMaxDeltaV) < 0.005)
+    assert.ok(probe.maxSpreadV < check.thresholdV)
     assert.equal(probe.decisionChanged, true)
     assert.equal(check.status, "sensitive")
   }
